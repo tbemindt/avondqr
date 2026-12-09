@@ -4,6 +4,10 @@
 # or e.g. "1.4-2-g678db4f" for a commit two steps after that tag.
 # To release a new version: tag the commit (git tag -a v1.5 -m "...") and push
 # the branch and the tag together (git push --atomic origin main v1.5).
+#
+# The same code is also published as TransferQR (brand pack brands/transferqr) by the
+# workflow in the repository tbemindt/transferqr. It does not start by itself: after a release
+# run `gh workflow run pages.yml -R tbemindt/transferqr`. Keep its steps in step with these.
 name: Deploy to GitHub Pages
 
 on:
