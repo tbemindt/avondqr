@@ -4,8 +4,9 @@
   // Shown on the settings page. Do not edit: the deploy workflow (.github/workflows/pages.yml)
   // replaces 'dev' with the version taken from the git tag.
   const APP_VERSION = 'dev';
-  const APP_NAME = 'AvondQR';
-  const STORAGE_KEY = 'avondqr.settings.v1';
+  // Name, logo, default settings and storage key come from the brand pack (brand/brand.js).
+  const APP_NAME = BRAND.appName;
+  const STORAGE_KEY = BRAND.storageKey;
 
   // ---------- Texts ----------
   // Every visible text comes from the table in i18n.js. Only Dutch exists for now.
@@ -25,37 +26,31 @@
     for (const node of document.querySelectorAll('[data-i18n-placeholder]')) node.placeholder = t(node.dataset.i18nPlaceholder);
   }
   const DEFAULTS = Object.freeze({
-    name: 'Het Avonduur',
-    iban: 'BE84068934491559',
+    name: '',
+    iban: '',
     bic: '',
-    reference: 'Verkoop Het Avonduur',   // free text reference
+    reference: '',                       // free text reference
     refType: 'free',                     // 'free' or 'structured'
     structured: '',                      // structured reference, normalised (12 digits or RF...)
     appendLabel: true,                   // add the amount's label after the free text
     amountCode: true,                    // hide the amount in the reference as a check code
-    presets: [500, 1000, 1500, 2000, 2500, 3000, 3500, 4000, 4500, 5000, 5500, 6000], // cents
-    // Optional text under an amount button, keyed by the amount in cents (1 kaart = € 5)
-    labels: Object.freeze(Object.fromEntries(Array.from({ length: 12 }, (_, i) => [(i + 1) * 500, i ? `${i + 1} kaarten` : '1 kaart']))),
+    presets: [100, 500, 1000, 2000],     // cents
+    labels: {},                          // optional text under an amount button, keyed by the amount in cents
     showLogo: true,
+    ...BRAND.defaults,
   });
   const HOLD_MS = 600; // long press needed to open the settings
   const MAX_CENTS = 999999; // keypad and presets are capped at € 9.999,99
   const MAX_PRESETS = 24;
   const MAX_LABEL = 14;
   const MAX_REFERENCE = 140; // EPC limit for the free text, including an added label
-  const LOGO_RATIO = 165.75 / 129.75;
-  // Coarse silhouette of the logo (48 columns wide, one hex string per row, leftmost bit first).
-  // Used to clear only the QR modules that sit under or right next to the artwork.
-  const LOGO_MASK = [
-    '000003800000', '000001c00000', '000001c00000', '000001e00000', '000001e00000', '000011e00000',
-    '000019e00000', '00001bf00000', '00003bf00000', '00007ff60000', '0000fffe0000', '0000ffff0000',
-    '0001ffff0000', '0001ffff0000', '0001feff0000', '0001feff0000', '0001fe7f0000', '0001fe1f0000',
-    '0001fe1f7ffe', '0000f60effff', '3f3ffffcffff', '7f3fddfeffff', '7bfffffeffff', '7ffcfff7ffff',
-    'ffeefff7ffff', 'ffeffffeffff', 'ffefdbfeffff', 'cec39bf8ffff', '00000038ffff', '000107ffe000',
-    '0003fffff000', '0001fffff000', '0003fffff000', '0007ffff8000', '0007ff000000', '0007f8000000',
-    '0007f0000000', '0007c0000000',
-  ];
-  const LOGO_MASK_COLS = 48;
+  // Logo of the brand pack, or null for an app without one.
+  // mask: coarse silhouette (maskCols columns wide, one hex string per row, leftmost bit first),
+  // used to clear only the QR modules that sit under or right next to the artwork.
+  const LOGO = BRAND.logo || null;
+  const LOGO_RATIO = LOGO ? (([, , w, h]) => w / h)(LOGO.viewBox.split(/[\s,]+/).map(Number)) : 1;
+  const LOGO_MASK = LOGO ? LOGO.mask : [];
+  const LOGO_MASK_COLS = LOGO ? LOGO.maskCols : 0;
   const LOGO_MARGIN = 0.55;       // clear distance around the artwork, in modules
   const LOGO_MAX_CLEARED = 0.07;  // at most this share of the modules may be cleared (level M margin)
 
@@ -291,7 +286,7 @@
     const quiet = 2; // the white card around the code supplies the rest of the quiet zone
     // Logo: as large as possible while the cleared modules stay within the error correction budget.
     let logo = null;
-    if (withLogo) {
+    if (withLogo && LOGO) {
       for (let width = n * 0.4; width > 4; width -= 0.25) {
         logo = logoCutout(n, width);
         if (logo.cleared.size <= n * n * LOGO_MAX_CLEARED) break;
@@ -715,6 +710,17 @@
   }
 
   applyStaticTexts();
+  // name and logo of the brand
+  document.title = APP_NAME;
+  document.querySelector('meta[name="description"]').content = BRAND.description || '';
+  document.querySelector('meta[name="apple-mobile-web-app-title"]').content = APP_NAME;
+  if (LOGO) {
+    $('logoDefs').innerHTML = `<symbol id="logo" viewBox="${LOGO.viewBox}">${LOGO.markup}</symbol>`;
+    document.documentElement.style.setProperty('--logo-ratio', String(LOGO_RATIO));
+    $('brandLogo').setAttribute('aria-label', APP_NAME);
+  } else {
+    for (const node of [$('idleLogo'), $('brandLogo'), $('displaySettings')]) node.hidden = true;
+  }
   // texts with an example in them: the examples follow the default settings
   const exampleCents = DEFAULTS.presets[Math.min(2, DEFAULTS.presets.length - 1)];
   $('appendHint').textContent = t('appendLabelHint', { example: `${DEFAULTS.reference} ${DEFAULTS.labels[exampleCents] || ''}`.trim() });

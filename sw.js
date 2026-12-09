@@ -1,7 +1,9 @@
 // Offline support: serve from cache first, refresh the cache in the background.
-// Do not edit: the deploy workflow replaces 'dev' with the version taken from the git tag,
+// Do not edit: the deploy workflow replaces this with '<brand>-<version>' (version from the git tag),
 // so every published build gets its own cache and phones pick up the new files.
-const CACHE = 'avondqr-dev';
+const CACHE = 'app-dev';
+// Apps on the same website share their caches: only clean up the ones of this brand.
+const PREFIX = CACHE.slice(0, CACHE.indexOf('-') + 1);
 const ASSETS = [
   './',
   'index.html',
@@ -9,14 +11,15 @@ const ASSETS = [
   'i18n.js',
   'qr.js',
   'app.js',
-  'manifest.webmanifest',
-  'icons/favicon.ico',
-  'icons/favicon.svg',
-  'icons/apple-touch-icon.png',
-  'icons/icon-192.png',
-  'icons/icon-512.png',
-  'icons/icon-maskable-192.png',
-  'icons/icon-maskable-512.png',
+  'brand/brand.js',
+  'brand/manifest.webmanifest',
+  'brand/icons/favicon.ico',
+  'brand/icons/favicon.svg',
+  'brand/icons/apple-touch-icon.png',
+  'brand/icons/icon-192.png',
+  'brand/icons/icon-512.png',
+  'brand/icons/icon-maskable-192.png',
+  'brand/icons/icon-maskable-512.png',
 ];
 
 self.addEventListener('install', (event) => {
@@ -26,7 +29,7 @@ self.addEventListener('install', (event) => {
 self.addEventListener('activate', (event) => {
   event.waitUntil(
     caches.keys()
-      .then((keys) => Promise.all(keys.filter((k) => k !== CACHE).map((k) => caches.delete(k))))
+      .then((keys) => Promise.all(keys.filter((k) => k !== CACHE && k.startsWith(PREFIX)).map((k) => caches.delete(k))))
       .then(() => self.clients.claim())
   );
 });
