@@ -2,7 +2,7 @@
   'use strict';
 
   // Shown on the settings page. Bump together with CACHE in sw.js for every upload.
-  const APP_VERSION = '1.2';
+  const APP_VERSION = '1.3';
   const STORAGE_KEY = 'avondqr.settings.v1';
   const DEFAULTS = Object.freeze({
     name: 'Het Avonduur',
@@ -11,8 +11,8 @@
     reference: 'Verkoop Het Avonduur',   // free text reference
     refType: 'free',                     // 'free' or 'structured'
     structured: '',                      // structured reference, normalised (12 digits or RF...)
-    appendLabel: false,                  // add the amount's label after the free text
-    amountCode: false,                   // hide the amount in the reference as a check code
+    appendLabel: true,                   // add the amount's label after the free text
+    amountCode: true,                    // hide the amount in the reference as a check code
     presets: [500, 1000, 1500, 2000, 2500, 3000, 3500, 4000, 4500, 5000, 5500, 6000], // cents
     // Optional text under an amount button, keyed by the amount in cents (1 kaart = € 5)
     labels: Object.freeze(Object.fromEntries(Array.from({ length: 12 }, (_, i) => [(i + 1) * 500, i ? `${i + 1} kaarten` : '1 kaart']))),
@@ -80,8 +80,9 @@
           bic: typeof saved.bic === 'string' ? saved.bic : '',
           reference: typeof saved.reference === 'string' ? saved.reference : DEFAULTS.reference,
           structured: typeof saved.structured === 'string' && !structuredError(saved.structured) ? normalizeStructured(saved.structured) : '',
-          appendLabel: saved.appendLabel === true,
-          amountCode: saved.amountCode === true,
+          // settings saved before these options existed follow the defaults
+          appendLabel: typeof saved.appendLabel === 'boolean' ? saved.appendLabel : DEFAULTS.appendLabel,
+          amountCode: typeof saved.amountCode === 'boolean' ? saved.amountCode : DEFAULTS.amountCode,
           showLogo: saved.showLogo !== false,
         };
         // a structured reference needs either a stored value or the amount code that generates one

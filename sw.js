@@ -1,7 +1,7 @@
 // Offline support: serve from cache first, refresh the cache in the background.
 // Bump CACHE for every upload (keep it in step with APP_VERSION in app.js),
 // otherwise phones keep serving the old cached files.
-const CACHE = 'avondqr-1.2';
+const CACHE = 'avondqr-1.3';
 const ASSETS = [
   './',
   'index.html',
