@@ -1,8 +1,9 @@
 (function () {
   'use strict';
 
-  // Shown on the settings page. Bump together with CACHE in sw.js for every upload.
-  const APP_VERSION = '1.3';
+  // Shown on the settings page. Do not edit: the deploy workflow (.github/workflows/pages.yml)
+  // replaces 'dev' with the version taken from the git tag.
+  const APP_VERSION = 'dev';
   const STORAGE_KEY = 'avondqr.settings.v1';
   const DEFAULTS = Object.freeze({
     name: 'Het Avonduur',

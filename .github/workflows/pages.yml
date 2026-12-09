@@ -1,0 +1,55 @@
+# Publishes the app to GitHub Pages and stamps the version number into it.
+#
+# The version comes from git: "1.4" when the commit carries the tag v1.4,
+# or e.g. "1.4-2-g678db4f" for a commit two steps after that tag.
+# To release a new version: tag the commit (git tag -a v1.5 -m "...") and push
+# the branch and the tag together (git push --atomic origin main v1.5).
+name: Deploy to GitHub Pages
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0   # full history and tags, needed for git describe
+          fetch-tags: true
+
+      - name: Stamp version
+        run: |
+          VERSION="$(git describe --tags --match 'v[0-9]*' --always | sed 's/^v//')"
+          echo "Version: $VERSION"
+          sed -i "s/const APP_VERSION = 'dev'/const APP_VERSION = '$VERSION'/" app.js
+          sed -i "s/const CACHE = 'avondqr-dev'/const CACHE = 'avondqr-$VERSION'/" sw.js
+          # fail the deployment rather than publish an unstamped build
+          grep -q "const APP_VERSION = '$VERSION'" app.js
+          grep -q "const CACHE = 'avondqr-$VERSION'" sw.js
+
+      - name: Collect site files
+        run: |
+          mkdir _site
+          rsync -a --exclude='.git*' --exclude='.claude' --exclude='_site' --exclude='README.md' ./ _site/
+
+      - uses: actions/configure-pages@v6
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: _site
+      - id: deployment
+        uses: actions/deploy-pages@v5

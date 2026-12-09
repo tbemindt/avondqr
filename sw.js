@@ -1,7 +1,7 @@
 // Offline support: serve from cache first, refresh the cache in the background.
-// Bump CACHE for every upload (keep it in step with APP_VERSION in app.js),
-// otherwise phones keep serving the old cached files.
-const CACHE = 'avondqr-1.3';
+// Do not edit: the deploy workflow replaces 'dev' with the version taken from the git tag,
+// so every published build gets its own cache and phones pick up the new files.
+const CACHE = 'avondqr-dev';
 const ASSETS = [
   './',
   'index.html',
