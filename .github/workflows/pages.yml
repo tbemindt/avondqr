@@ -61,5 +61,9 @@ jobs:
       - uses: actions/upload-pages-artifact@v5
         with:
           path: _site
+      # The publishing step sometimes looks for the uploaded site before GitHub lists it
+      # ("No artifacts named github-pages were found"); a short pause avoids that.
+      - name: Wait for the uploaded site to be listed
+        run: sleep 20
       - id: deployment
         uses: actions/deploy-pages@v5
