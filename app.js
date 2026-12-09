@@ -9,8 +9,22 @@
   const STORAGE_KEY = BRAND.storageKey;
 
   // ---------- Texts ----------
-  // Every visible text comes from the table in i18n.js. Only Dutch exists for now.
-  const LANG = 'nl';
+  // Every visible text comes from the tables in i18n.js, one per language.
+  const LANGS = Object.keys(I18N);
+  /** The language chosen in the settings, else the brand's own, else the phone's, else English. */
+  function pickLanguage() {
+    try {
+      const saved = JSON.parse(localStorage.getItem(STORAGE_KEY));
+      if (saved && LANGS.includes(saved.lang)) return saved.lang;
+    } catch (e) { /* ignore */ }
+    if (LANGS.includes(BRAND.language)) return BRAND.language;
+    for (const tag of navigator.languages || [navigator.language]) {
+      const code = String(tag || '').slice(0, 2).toLowerCase();
+      if (LANGS.includes(code)) return code;
+    }
+    return LANGS.includes('en') ? 'en' : LANGS[0];
+  }
+  const LANG = pickLanguage();
   const STR = I18N[LANG];
   /** Text for a key, with {placeholders} filled from params. */
   function t(key, params) {
@@ -188,14 +202,15 @@
    * Google Sheets takes the English function names; Excel wants them in its own language.
    */
   function amountCodeFormulas(type) {
+    const sep = STR.formulaSeparator;
     const build = (names) => {
       const fn = (name) => (names && names[name]) || name;
       if (type === 'structured') {
         const sub = fn('SUBSTITUTE');
-        const digits = `${sub}(${sub}(${sub}(${sub}(A2;"+";"");"*";"");"/";"");" ";"")`;
-        return `=${fn('MOD')}((${fn('VALUE')}(${fn('LEFT')}(${digits};10))-${CODE_STRUCT.b})*${CODE_STRUCT.d};${CODE_STRUCT.n})/100`;
+        const digits = `${sub}(${sub}(${sub}(${sub}(A2${sep}"+"${sep}"")${sep}"*"${sep}"")${sep}"/"${sep}"")${sep}" "${sep}"")`;
+        return `=${fn('MOD')}((${fn('VALUE')}(${fn('LEFT')}(${digits}${sep}10))-${CODE_STRUCT.b})*${CODE_STRUCT.d}${sep}${CODE_STRUCT.n})/100`;
       }
-      return `=${fn('MOD')}((${fn('DECIMAL')}(${fn('RIGHT')}(${fn('TRIM')}(A2);${CODE_FREE_LENGTH});36)-${CODE_FREE.b})*${CODE_FREE.d};${CODE_FREE.n})/100`;
+      return `=${fn('MOD')}((${fn('DECIMAL')}(${fn('RIGHT')}(${fn('TRIM')}(A2)${sep}${CODE_FREE_LENGTH})${sep}36)-${CODE_FREE.b})*${CODE_FREE.d}${sep}${CODE_FREE.n})/100`;
     };
     return { sheets: build(null), excel: build(STR.excelFunctions) };
   }
@@ -314,6 +329,8 @@
 
   // ---------- State ----------
   let settings = loadSettings();
+  settings.lang = LANG;
+  const DECIMAL = plain.formatToParts(1.5).find((part) => part.type === 'decimal').value; // ',' or '.'
   let amount = null; // selected amount in cents, or null
 
   const el = {
@@ -379,7 +396,7 @@
 
   function entryCents() { return entry ? parseCents(entry.replace(/,$/, '')) : 0; }
   function updateKeypad() {
-    el.keypadDisplay.textContent = '€ ' + (entry || '0');
+    el.keypadDisplay.textContent = '€ ' + (entry || '0').replace(',', DECIMAL); // `entry` itself always uses a comma
     el.keypadOk.disabled = !(entryCents() > 0);
   }
   function toggleKeypad(open) {
@@ -424,7 +441,7 @@
     struct: $('fStruct'), append: $('fAppend'), refCount: $('refCount'),
     code: $('fCode'), codeHelp: $('codeHelp'), showFormulas: $('showFormulas'), formulaDialog: $('formulaDialog'), codeHint: $('codeHint'), structField: $('structField'),
     formulaSheets: $('formulaSheets'), formulaExcel: $('formulaExcel'), refFree: $('refFree'), refStructured: $('refStructured'),
-    preset: $('fPreset'), presetLabel: $('fPresetLabel'), presetList: $('presetList'), logo: $('fLogo'), setupNote: $('setupNote'),
+    preset: $('fPreset'), presetLabel: $('fPresetLabel'), presetList: $('presetList'), logo: $('fLogo'), setupNote: $('setupNote'), lang: $('fLang'),
   };
   let draftPresets = [];
   let draftLabels = {};
@@ -488,6 +505,7 @@
 
   function fillForm(source) {
     f.name.value = source.name;
+    f.lang.value = source.lang || LANG; // restoring the defaults keeps the language
     f.iban.value = formatIban(source.iban);
     f.bic.value = source.bic;
     f.ref.value = source.reference;
@@ -641,8 +659,10 @@
       presets: [...draftPresets],
       labels: sanitizeLabels(draftLabels, draftPresets),
       showLogo: f.logo.checked,
+      lang: f.lang.value,
     };
     saveSettings();
+    if (settings.lang !== LANG) return location.reload(); // the texts are set once, at start
     renderChips();
     render();
     toggleSettings(false);
@@ -720,6 +740,8 @@
   }
 
   applyStaticTexts();
+  $('keyDecimal').textContent = DECIMAL;
+  f.lang.innerHTML = LANGS.map((code) => `<option value="${code}">${esc(I18N[code].languageName)}</option>`).join('');
   // name and logo of the brand
   document.title = APP_NAME;
   document.querySelector('meta[name="description"]').content = BRAND.description || t('appDescription');
@@ -730,7 +752,7 @@
     document.documentElement.style.setProperty('--logo-ratio', String(ratioOf(LOGO)));
     $('brandLogo').setAttribute('aria-label', APP_NAME);
   } else {
-    for (const node of [$('idleLogo'), $('brandLogo'), $('displaySettings')]) node.hidden = true;
+    for (const node of [$('idleLogo'), $('brandLogo'), $('logoSwitch')]) node.hidden = true;
   }
   // texts with an example in them: the examples follow the default settings
   const exampleCents = DEFAULTS.presets[Math.min(2, DEFAULTS.presets.length - 1)];

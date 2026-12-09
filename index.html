@@ -80,7 +80,7 @@
           <button type="button" data-key="8">8</button>
           <button type="button" data-key="9">9</button>
           <button type="button" class="key-ok" data-key="ok" id="keypadOk" data-i18n="ok"></button>
-          <button type="button" data-key=",">,</button>
+          <button type="button" data-key="," id="keyDecimal">,</button>
           <button type="button" data-key="0">0</button>
           <button type="button" data-key="back" data-i18n-aria="backspace">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 5H9l-6 7 6 7h12a1 1 0 0 0 1-1V6a1 1 0 0 0-1-1Z"/><path d="m12 9.500 5 5m0-5-5 5"/></svg>
@@ -171,7 +171,11 @@
 
       <fieldset id="displaySettings">
         <legend data-i18n="display"></legend>
-        <label class="switch">
+        <label class="field">
+          <span data-i18n="language"></span>
+          <select id="fLang"></select>
+        </label>
+        <label class="switch" id="logoSwitch">
           <span data-i18n="logoInQr"></span>
           <input id="fLogo" type="checkbox">
           <i aria-hidden="true"></i>

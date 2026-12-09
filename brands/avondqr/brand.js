@@ -2,6 +2,8 @@
 // The folder also holds the icons and the web manifest. The page loads it as brand/brand.js.
 window.BRAND = {
   appName: 'AvondQR',
+  // Language of a fresh install; without it the app follows the language of the phone
+  language: 'nl',
   description: 'Betaal Het Avonduur met een QR-code',
   // Where the settings are kept on the phone. Never change it: saved settings would be lost.
   // Must differ per brand, because apps on the same website share their storage.
