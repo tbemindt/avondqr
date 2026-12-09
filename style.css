@@ -414,7 +414,7 @@ legend {
 .error:empty { display: none; }
 
 .preset-list { display: flex; flex-wrap: wrap; gap: 8px; }
-.preset-list:empty::before { content: "Nog geen bedragen"; color: var(--white-60); font-size: 0.9rem; }
+.preset-list:empty::before { content: attr(data-empty); color: var(--white-60); font-size: 0.9rem; }
 .preset {
   display: inline-flex;
   align-items: center;

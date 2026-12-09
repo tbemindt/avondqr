@@ -4,7 +4,26 @@
   // Shown on the settings page. Do not edit: the deploy workflow (.github/workflows/pages.yml)
   // replaces 'dev' with the version taken from the git tag.
   const APP_VERSION = 'dev';
+  const APP_NAME = 'AvondQR';
   const STORAGE_KEY = 'avondqr.settings.v1';
+
+  // ---------- Texts ----------
+  // Every visible text comes from the table in i18n.js. Only Dutch exists for now.
+  const LANG = 'nl';
+  const STR = I18N[LANG];
+  /** Text for a key, with {placeholders} filled from params. */
+  function t(key, params) {
+    const text = STR[key];
+    if (typeof text !== 'string') { console.warn('Missing text: ' + key); return key; }
+    return params ? text.replace(/\{(\w+)\}/g, (match, name) => (name in params ? params[name] : match)) : text;
+  }
+  /** Fill in the texts of the static page (elements marked with data-i18n attributes). */
+  function applyStaticTexts() {
+    document.documentElement.lang = STR.locale;
+    for (const node of document.querySelectorAll('[data-i18n]')) node.textContent = t(node.dataset.i18n);
+    for (const node of document.querySelectorAll('[data-i18n-aria]')) node.setAttribute('aria-label', t(node.dataset.i18nAria));
+    for (const node of document.querySelectorAll('[data-i18n-placeholder]')) node.placeholder = t(node.dataset.i18nPlaceholder);
+  }
   const DEFAULTS = Object.freeze({
     name: 'Het Avonduur',
     iban: 'BE84068934491559',
@@ -48,8 +67,8 @@
   };
 
   const $ = (id) => document.getElementById(id);
-  const euro = new Intl.NumberFormat('nl-BE', { style: 'currency', currency: 'EUR' });
-  const plain = new Intl.NumberFormat('nl-BE', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const euro = new Intl.NumberFormat(STR.locale, { style: 'currency', currency: 'EUR' });
+  const plain = new Intl.NumberFormat(STR.locale, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   const buzz = () => { if (navigator.vibrate) navigator.vibrate(8); };
 
   // ---------- Settings persistence ----------
@@ -106,16 +125,16 @@
   function normalizeIban(value) { return String(value).replace(/[\s.\-]/g, '').toUpperCase(); }
   function formatIban(value) { return normalizeIban(value).replace(/(.{4})(?=.)/g, '$1 '); }
 
-  /** Returns a Dutch error message, or '' when the IBAN is valid. */
+  /** Returns an error message, or '' when the IBAN is valid. */
   function ibanError(value) {
     const iban = normalizeIban(value);
-    if (!iban) return 'Vul een IBAN in.';
-    if (!/^[A-Z]{2}\d{2}[A-Z0-9]+$/.test(iban)) return 'Een IBAN begint met 2 letters en 2 cijfers, gevolgd door letters of cijfers.';
+    if (!iban) return t('errIbanEmpty');
+    if (!/^[A-Z]{2}\d{2}[A-Z0-9]+$/.test(iban)) return t('errIbanFormat');
     const expected = IBAN_LENGTHS[iban.slice(0, 2)];
-    if (!expected) return `Landcode ${iban.slice(0, 2)} is geen SEPA-land.`;
-    if (iban.length !== expected) return `Een IBAN uit ${iban.slice(0, 2)} telt ${expected} tekens (nu ${iban.length}).`;
+    if (!expected) return t('errIbanCountry', { country: iban.slice(0, 2) });
+    if (iban.length !== expected) return t('errIbanLength', { country: iban.slice(0, 2), expected, length: iban.length });
     // ISO 7064 mod 97-10: move the first four characters to the end
-    return mod97(iban.slice(4) + iban.slice(0, 4)) === 1 ? '' : 'Het controlegetal klopt niet. Kijk het IBAN na.';
+    return mod97(iban.slice(4) + iban.slice(0, 4)) === 1 ? '' : t('errIbanCheck');
   }
 
   /** Remainder modulo 97 of a string of digits and capitals (letters count as 10..35). */
@@ -131,21 +150,21 @@
   // and the international ISO 11649 creditor reference (RF + 2 check digits + up to 21 characters).
   function normalizeStructured(value) { return String(value).replace(/[\s+/.\-]/g, '').toUpperCase(); }
 
-  /** Returns a Dutch error message, or '' when the structured reference is valid. */
+  /** Returns an error message, or '' when the structured reference is valid. */
   function structuredError(value) {
     const ref = normalizeStructured(value);
-    if (!ref) return 'Vul een gestructureerde mededeling in.';
+    if (!ref) return t('errStructEmpty');
     if (/^\d+$/.test(ref)) {
-      if (ref.length !== 12) return `Een gestructureerde mededeling telt 12 cijfers (nu ${ref.length}).`;
+      if (ref.length !== 12) return t('errStructLength', { length: ref.length });
       // The last two digits are the first ten modulo 97, with 97 instead of 0
       const check = Number(ref.slice(0, 10)) % 97 || 97;
-      return check === Number(ref.slice(10)) ? '' : 'Het controlegetal klopt niet. Kijk de mededeling na.';
+      return check === Number(ref.slice(10)) ? '' : t('errStructCheck');
     }
     if (/^RF/.test(ref)) {
-      if (!/^RF\d{2}[A-Z0-9]{1,21}$/.test(ref)) return 'Een RF-referentie is RF, 2 cijfers en daarna hoogstens 21 letters of cijfers.';
-      return mod97(ref.slice(4) + ref.slice(0, 4)) === 1 ? '' : 'Het controlegetal klopt niet. Kijk de referentie na.';
+      if (!/^RF\d{2}[A-Z0-9]{1,21}$/.test(ref)) return t('errRfFormat');
+      return mod97(ref.slice(4) + ref.slice(0, 4)) === 1 ? '' : t('errRfCheck');
     }
-    return 'Geef 12 cijfers (+++123/4567/89012+++) of een RF-referentie.';
+    return t('errStructFormat');
   }
 
   // ---------- Amount check code ----------
@@ -167,19 +186,21 @@
     const ten = String((BigInt(cents) * CODE_STRUCT.a + CODE_STRUCT.b) % CODE_STRUCT.n).padStart(10, '0');
     return ten + String(Number(ten) % 97 || 97).padStart(2, '0');
   }
-  /** Spreadsheet formulas that turn a reference in cell A2 back into the amount. */
+  /**
+   * Spreadsheet formulas that turn a reference in cell A2 back into the amount.
+   * Google Sheets takes the English function names; Excel wants them in its own language.
+   */
   function amountCodeFormulas(type) {
-    if (type === 'structured') {
-      const digits = (sub, a2) => `${sub}(${sub}(${sub}(${sub}(${a2};"+";"");"*";"");"/";"");" ";"")`;
-      return {
-        sheets: `=MOD((VALUE(LEFT(${digits('SUBSTITUTE', 'A2')};10))-${CODE_STRUCT.b})*${CODE_STRUCT.d};${CODE_STRUCT.n})/100`,
-        excelNl: `=REST((WAARDE(LINKS(${digits('SUBSTITUEREN', 'A2')};10))-${CODE_STRUCT.b})*${CODE_STRUCT.d};${CODE_STRUCT.n})/100`,
-      };
-    }
-    return {
-      sheets: `=MOD((DECIMAL(RIGHT(TRIM(A2);${CODE_FREE_LENGTH});36)-${CODE_FREE.b})*${CODE_FREE.d};${CODE_FREE.n})/100`,
-      excelNl: `=REST((DECIMAAL(RECHTS(SPATIES.WISSEN(A2);${CODE_FREE_LENGTH});36)-${CODE_FREE.b})*${CODE_FREE.d};${CODE_FREE.n})/100`,
+    const build = (names) => {
+      const fn = (name) => (names && names[name]) || name;
+      if (type === 'structured') {
+        const sub = fn('SUBSTITUTE');
+        const digits = `${sub}(${sub}(${sub}(${sub}(A2;"+";"");"*";"");"/";"");" ";"")`;
+        return `=${fn('MOD')}((${fn('VALUE')}(${fn('LEFT')}(${digits};10))-${CODE_STRUCT.b})*${CODE_STRUCT.d};${CODE_STRUCT.n})/100`;
+      }
+      return `=${fn('MOD')}((${fn('DECIMAL')}(${fn('RIGHT')}(${fn('TRIM')}(A2);${CODE_FREE_LENGTH});36)-${CODE_FREE.b})*${CODE_FREE.d};${CODE_FREE.n})/100`;
     };
+    return { sheets: build(null), excel: build(STR.excelFunctions) };
   }
 
   /** Display form: +++123/4567/89012+++ or RF12 3456 ... */
@@ -192,7 +213,7 @@
   function bicError(value) {
     const bic = value.trim().toUpperCase();
     if (!bic) return '';
-    return /^[A-Z]{6}[A-Z0-9]{2}([A-Z0-9]{3})?$/.test(bic) ? '' : 'Een BIC telt 8 of 11 tekens, bv. GKCCBEBB.';
+    return /^[A-Z]{6}[A-Z0-9]{2}([A-Z0-9]{3})?$/.test(bic) ? '' : t('errBic');
   }
 
   // ---------- Amount helpers ----------
@@ -299,7 +320,7 @@
   let amount = null; // selected amount in cents, or null
 
   const el = {
-    payerPay: $('payerPay'), payerIdle: $('payerIdle'), payValue: $('payValue'), payItem: $('payItem'), payName: $('payName'), qr: $('qr'),
+    payerPay: $('payerPay'), payerIdle: $('payerIdle'), payValue: $('payValue'), payItem: $('payItem'), payHint: $('payHint'), qr: $('qr'),
     chips: $('chips'), openKeypad: $('openKeypad'), customValue: $('customValue'), clear: $('clear'),
     keypad: $('keypad'), keypadDisplay: $('keypadDisplay'), keypadOk: $('keypadOk'), keys: $('keys'),
     settings: $('settings'), app: $('app'),
@@ -308,7 +329,7 @@
   function renderChips() {
     el.chips.innerHTML = settings.presets.length
       ? settings.presets.map((c) => `<button type="button" class="chip${shortAmount(c).length > 3 ? ' long' : ''}" data-cents="${c}" aria-pressed="false"><span class="chip-amount"><small>€</small>${shortAmount(c)}</span>${settings.labels[c] ? `<span class="chip-label">${esc(settings.labels[c])}</span>` : ''}</button>`).join('')
-      : '<p class="chips-empty">Geen standaardbedragen. Voeg er toe via de instellingen.</p>';
+      : `<p class="chips-empty">${esc(t('noPresets'))}</p>`;
   }
 
   function render() {
@@ -326,7 +347,7 @@
     if (amount !== null) {
       el.payValue.textContent = euro.format(amount / 100);
       el.payItem.textContent = settings.labels[amount] || ''; // only preset amounts have a label
-      el.payName.textContent = settings.name;
+      el.payHint.innerHTML = t('payHint', { name: `<strong>${esc(settings.name)}</strong>` });
       renderQr(el.qr, epcPayload(amount), settings.showLogo);
       // restart the pop animation
       el.payerPay.classList.remove('pop');
@@ -413,7 +434,7 @@
 
   function renderDraftPresets() {
     f.presetList.innerHTML = draftPresets
-      .map((c) => `<span class="preset"><button type="button" class="preset-edit" data-cents="${c}" aria-label="Wijzig ${euro.format(c / 100)}">€ ${shortAmount(c)}${draftLabels[c] ? `<i>${esc(draftLabels[c])}</i>` : ''}</button><button type="button" class="preset-remove" data-cents="${c}" aria-label="Verwijder ${euro.format(c / 100)}">×</button></span>`)
+      .map((c) => `<span class="preset"><button type="button" class="preset-edit" data-cents="${c}" aria-label="${esc(t('editPreset', { amount: euro.format(c / 100) }))}">€ ${shortAmount(c)}${draftLabels[c] ? `<i>${esc(draftLabels[c])}</i>` : ''}</button><button type="button" class="preset-remove" data-cents="${c}" aria-label="${esc(t('removePreset', { amount: euro.format(c / 100) }))}">×</button></span>`)
       .join('');
     updateRefCount();
   }
@@ -432,12 +453,12 @@
     // with the code on, a structured reference is generated per amount, so there is nothing to type
     f.structField.hidden = on;
     f.codeHint.textContent = type === 'structured'
-      ? 'De hele mededeling wordt per bedrag berekend.'
-      : 'Vier tekens achteraan, bv. “Verkoop Het Avonduur SUZX”.';
+      ? t('amountCodeHintStructured')
+      : t('amountCodeHintFree', { example: `${DEFAULTS.reference} ${amountCodeFree(DEFAULTS.presets[0])}` });
     f.showFormulas.hidden = !on;
     const formulas = amountCodeFormulas(type);
     f.formulaSheets.textContent = formulas.sheets;
-    f.formulaExcel.textContent = formulas.excelNl;
+    f.formulaExcel.textContent = formulas.excel;
     updateRefCount();
   }
 
@@ -458,7 +479,7 @@
     if (left >= 0) setError(f.ref, '');
   }
   const referenceError = () => (f.ref.value.length > referenceLimit()
-    ? `De mededeling is ${f.ref.value.length - referenceLimit()} tekens te lang${f.append.checked || f.code.checked ? ' (het label of de controlecode moet er nog bij)' : ''}.` : '');
+    ? t(f.append.checked || f.code.checked ? 'errRefTooLongReserved' : 'errRefTooLong', { count: f.ref.value.length - referenceLimit() }) : '');
 
   function fillForm(source) {
     f.name.value = source.name;
@@ -492,9 +513,9 @@
   function addPreset() {
     const cents = parseCents(f.preset.value);
     let message = '';
-    if (!f.preset.value.trim()) message = 'Vul een bedrag in.';
-    else if (!(cents > 0) || cents > MAX_CENTS) message = 'Geef een bedrag tussen € 0,01 en € 9.999,99.';
-    else if (!draftPresets.includes(cents) && draftPresets.length >= MAX_PRESETS) message = `Maximaal ${MAX_PRESETS} bedragen.`;
+    if (!f.preset.value.trim()) message = t('errPresetEmpty');
+    else if (!(cents > 0) || cents > MAX_CENTS) message = t('errPresetRange', { min: euro.format(0.01), max: euro.format(MAX_CENTS / 100) });
+    else if (!draftPresets.includes(cents) && draftPresets.length >= MAX_PRESETS) message = t('errPresetMax', { max: MAX_PRESETS });
     setError(f.preset, message);
     if (message) return;
     // An amount that is already in the list just gets its label replaced
@@ -574,7 +595,7 @@
     const btn = e.target.closest('button[data-copy]');
     if (!btn) return;
     const text = $(btn.dataset.copy).textContent;
-    const done = () => { btn.textContent = 'Gekopieerd'; setTimeout(() => { btn.textContent = 'Kopieer'; }, 1500); };
+    const done = () => { btn.textContent = t('copied'); setTimeout(() => { btn.textContent = t('copy'); }, 1500); };
     // the clipboard API needs https; otherwise select the formula so it can be copied by hand
     if (navigator.clipboard && window.isSecureContext) navigator.clipboard.writeText(text).then(done, () => {});
     else getSelection().selectAllChildren($(btn.dataset.copy));
@@ -588,7 +609,7 @@
   f.form.addEventListener('submit', (e) => {
     e.preventDefault();
     const errors = [
-      [f.name, f.name.value.trim() ? '' : 'Vul de naam van de ontvanger in.'],
+      [f.name, f.name.value.trim() ? '' : t('errNameEmpty')],
       [f.iban, ibanError(f.iban.value)],
       [f.bic, bicError(f.bic.value)],
       // only checked when it is actually used
@@ -693,7 +714,13 @@
     window.addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
   }
 
-  $('version').textContent = 'AvondQR versie ' + APP_VERSION;
+  applyStaticTexts();
+  // texts with an example in them: the examples follow the default settings
+  const exampleCents = DEFAULTS.presets[Math.min(2, DEFAULTS.presets.length - 1)];
+  $('appendHint').textContent = t('appendLabelHint', { example: `${DEFAULTS.reference} ${DEFAULTS.labels[exampleCents] || ''}`.trim() });
+  f.presetLabel.placeholder = t('presetLabelPlaceholder', { example: DEFAULTS.labels[DEFAULTS.presets[0]] || '' });
+  f.presetList.dataset.empty = t('noPresetsYet');
+  $('version').textContent = t('version', { app: APP_NAME, version: APP_VERSION });
   renderChips();
   render();
 })();

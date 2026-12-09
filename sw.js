@@ -6,6 +6,7 @@ const ASSETS = [
   './',
   'index.html',
   'style.css',
+  'i18n.js',
   'qr.js',
   'app.js',
   'manifest.webmanifest',
