@@ -39,7 +39,7 @@
       </div>
       <div class="payer-idle" id="payerIdle">
         <svg class="idle-logo" id="idleLogo" aria-hidden="true"><use href="#logo"/></svg>
-        <p data-i18n="idle"></p>
+        <p id="idleText"></p>
       </div>
     </section>
 
@@ -100,6 +100,7 @@
     </header>
 
     <form class="settings-body" id="settingsForm" novalidate autocomplete="off">
+      <p class="setup-note" id="setupNote" hidden></p>
       <fieldset>
         <legend data-i18n="transfer"></legend>
         <label class="field">

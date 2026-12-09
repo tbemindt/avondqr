@@ -8,6 +8,8 @@
     nl: {
       // BCP 47 tag: sets the page language and how amounts are written (€ 12,50)
       locale: 'nl-BE',
+      // used when the brand pack has no description of its own
+      appDescription: 'Ontvang betalingen met een QR-code',
 
       // ----- Payer side -----
       payerRegion: 'Voor de betaler',
@@ -15,6 +17,7 @@
       qrLabel: 'QR-code voor overschrijving',
       payHint: 'Scan met je bank-app · aan {name}',
       idle: 'De QR-code verschijnt hier',
+      idleSetup: 'Stel eerst de ontvanger in',
 
       // ----- Receiver side -----
       receiverRegion: 'Bedrag kiezen',
@@ -32,6 +35,7 @@
 
       // ----- Settings: transfer -----
       settings: 'Instellingen',
+      setupNote: 'Welkom bij {app}. Vul in naar wie de betalingen gaan: de naam en het IBAN van de ontvanger. Daarna kan je bedragen kiezen.',
       back: 'Terug',
       transfer: 'Overschrijving',
       recipient: 'Ontvanger',
@@ -49,6 +53,9 @@
       amountCodeHintFree: 'Vier tekens achteraan, bv. “{example}”.',
       amountCodeHintStructured: 'De hele mededeling wordt per bedrag berekend.',
       showFormulas: 'Formules om het bedrag terug te lezen',
+      // examples in the hints, for an app whose brand pack has no reference or labels of its own
+      exampleReference: 'Verkoop',
+      exampleLabel: '2 stuks',
 
       // ----- Settings: amounts -----
       noPresetsYet: 'Nog geen bedragen',

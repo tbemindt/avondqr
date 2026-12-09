@@ -33,7 +33,7 @@
     refType: 'free',                     // 'free' or 'structured'
     structured: '',                      // structured reference, normalised (12 digits or RF...)
     appendLabel: true,                   // add the amount's label after the free text
-    amountCode: true,                    // hide the amount in the reference as a check code
+    amountCode: false,                   // hide the amount in the reference as a check code
     presets: [100, 500, 1000, 2000],     // cents
     labels: {},                          // optional text under an amount button, keyed by the amount in cents
     showLogo: true,
@@ -48,9 +48,11 @@
   // mask: coarse silhouette (maskCols columns wide, one hex string per row, leftmost bit first),
   // used to clear only the QR modules that sit under or right next to the artwork.
   const LOGO = BRAND.logo || null;
-  const LOGO_RATIO = LOGO ? (([, , w, h]) => w / h)(LOGO.viewBox.split(/[\s,]+/).map(Number)) : 1;
-  const LOGO_MASK = LOGO ? LOGO.mask : [];
-  const LOGO_MASK_COLS = LOGO ? LOGO.maskCols : 0;
+  const QR_LOGO = LOGO && (LOGO.qr || LOGO); // a brand may give simpler artwork for inside the QR code
+  const ratioOf = (logo) => (([, , w, h]) => w / h)(logo.viewBox.split(/[\s,]+/).map(Number));
+  const LOGO_RATIO = QR_LOGO ? ratioOf(QR_LOGO) : 1;
+  const LOGO_MASK = QR_LOGO ? QR_LOGO.mask : [];
+  const LOGO_MASK_COLS = QR_LOGO ? QR_LOGO.maskCols : 0;
   const LOGO_MARGIN = 0.55;       // clear distance around the artwork, in modules
   const LOGO_MAX_CLEARED = 0.07;  // at most this share of the modules may be cleared (level M margin)
 
@@ -303,7 +305,7 @@
     const total = n + quiet * 2;
     let html = `<path d="${d}" fill="currentColor" shape-rendering="crispEdges"/>`;
     if (logo) {
-      html += `<use href="#logo" x="${logo.x0 + quiet}" y="${logo.y0 + quiet}" width="${logo.width}" height="${logo.height}"/>`;
+      html += `<use href="#qrLogo" x="${logo.x0 + quiet}" y="${logo.y0 + quiet}" width="${logo.width}" height="${logo.height}"/>`;
     }
     svg.setAttribute('viewBox', `0 0 ${total} ${total}`);
     svg.innerHTML = html;
@@ -315,13 +317,14 @@
   let amount = null; // selected amount in cents, or null
 
   const el = {
-    payerPay: $('payerPay'), payerIdle: $('payerIdle'), payValue: $('payValue'), payItem: $('payItem'), payHint: $('payHint'), qr: $('qr'),
+    payerPay: $('payerPay'), payerIdle: $('payerIdle'), payValue: $('payValue'), payItem: $('payItem'), payHint: $('payHint'), qr: $('qr'), idleText: $('idleText'),
     chips: $('chips'), openKeypad: $('openKeypad'), customValue: $('customValue'), clear: $('clear'),
     keypad: $('keypad'), keypadDisplay: $('keypadDisplay'), keypadOk: $('keypadOk'), keys: $('keys'),
     settings: $('settings'), app: $('app'),
   };
 
   function renderChips() {
+    el.chips.classList.toggle('few', settings.presets.length <= 4); // a few amounts get two wide columns
     el.chips.innerHTML = settings.presets.length
       ? settings.presets.map((c) => `<button type="button" class="chip${shortAmount(c).length > 3 ? ' long' : ''}" data-cents="${c}" aria-pressed="false"><span class="chip-amount"><small>€</small>${shortAmount(c)}</span>${settings.labels[c] ? `<span class="chip-label">${esc(settings.labels[c])}</span>` : ''}</button>`).join('')
       : `<p class="chips-empty">${esc(t('noPresets'))}</p>`;
@@ -339,6 +342,7 @@
 
     el.payerPay.hidden = amount === null;
     el.payerIdle.hidden = amount !== null;
+    el.idleText.textContent = t(isConfigured() ? 'idle' : 'idleSetup');
     if (amount !== null) {
       el.payValue.textContent = euro.format(amount / 100);
       el.payItem.textContent = settings.labels[amount] || ''; // only preset amounts have a label
@@ -351,7 +355,11 @@
     }
   }
 
+  /** A QR code needs a recipient and a valid IBAN; a brand without defaults starts without them. */
+  const isConfigured = () => Boolean(settings.name.trim()) && !ibanError(settings.iban);
+
   function setAmount(cents) {
+    if (cents !== null && !isConfigured()) return toggleSettings(true); // nothing to pay to yet
     amount = cents;
     render();
   }
@@ -416,7 +424,7 @@
     struct: $('fStruct'), append: $('fAppend'), refCount: $('refCount'),
     code: $('fCode'), codeHelp: $('codeHelp'), showFormulas: $('showFormulas'), formulaDialog: $('formulaDialog'), codeHint: $('codeHint'), structField: $('structField'),
     formulaSheets: $('formulaSheets'), formulaExcel: $('formulaExcel'), refFree: $('refFree'), refStructured: $('refStructured'),
-    preset: $('fPreset'), presetLabel: $('fPresetLabel'), presetList: $('presetList'), logo: $('fLogo'),
+    preset: $('fPreset'), presetLabel: $('fPresetLabel'), presetList: $('presetList'), logo: $('fLogo'), setupNote: $('setupNote'),
   };
   let draftPresets = [];
   let draftLabels = {};
@@ -443,13 +451,15 @@
     updateCodeUi();
   }
   /** The amount code changes what the reference fields mean: adapt hints, formulas and the counter. */
+  const exampleReference = () => DEFAULTS.reference || t('exampleReference');
+
   function updateCodeUi() {
     const type = refType(), on = f.code.checked;
     // with the code on, a structured reference is generated per amount, so there is nothing to type
     f.structField.hidden = on;
     f.codeHint.textContent = type === 'structured'
       ? t('amountCodeHintStructured')
-      : t('amountCodeHintFree', { example: `${DEFAULTS.reference} ${amountCodeFree(DEFAULTS.presets[0])}` });
+      : t('amountCodeHintFree', { example: `${exampleReference()} ${amountCodeFree(DEFAULTS.presets[0])}` });
     f.showFormulas.hidden = !on;
     const formulas = amountCodeFormulas(type);
     f.formulaSheets.textContent = formulas.sheets;
@@ -496,7 +506,7 @@
   }
 
   function toggleSettings(open) {
-    if (open) { toggleKeypad(false); fillForm(settings); f.form.scrollTop = 0; }
+    if (open) { toggleKeypad(false); fillForm(settings); f.setupNote.hidden = isConfigured(); f.form.scrollTop = 0; }
     else { if (f.formulaDialog.open) f.formulaDialog.close(); if (document.activeElement) document.activeElement.blur(); }
     el.settings.classList.toggle('open', open);
     el.settings.inert = !open;
@@ -542,7 +552,7 @@
   gear.addEventListener('contextmenu', (e) => e.preventDefault());
   gear.addEventListener('click', (e) => {
     if (openedByHold) { openedByHold = false; return; }
-    if (e.detail === 0) return toggleSettings(true); // keyboard / assistive tech activation
+    if (e.detail === 0 || !isConfigured()) return toggleSettings(true); // keyboard / assistive tech activation, or first use
     holdHint.classList.add('show');
     clearTimeout(hintTimer);
     hintTimer = setTimeout(() => holdHint.classList.remove('show'), 1600);
@@ -712,21 +722,24 @@
   applyStaticTexts();
   // name and logo of the brand
   document.title = APP_NAME;
-  document.querySelector('meta[name="description"]').content = BRAND.description || '';
+  document.querySelector('meta[name="description"]').content = BRAND.description || t('appDescription');
   document.querySelector('meta[name="apple-mobile-web-app-title"]').content = APP_NAME;
   if (LOGO) {
-    $('logoDefs').innerHTML = `<symbol id="logo" viewBox="${LOGO.viewBox}">${LOGO.markup}</symbol>`;
-    document.documentElement.style.setProperty('--logo-ratio', String(LOGO_RATIO));
+    $('logoDefs').innerHTML = `<symbol id="logo" viewBox="${LOGO.viewBox}">${LOGO.markup}</symbol>`
+      + `<symbol id="qrLogo" viewBox="${QR_LOGO.viewBox}">${QR_LOGO.markup}</symbol>`;
+    document.documentElement.style.setProperty('--logo-ratio', String(ratioOf(LOGO)));
     $('brandLogo').setAttribute('aria-label', APP_NAME);
   } else {
     for (const node of [$('idleLogo'), $('brandLogo'), $('displaySettings')]) node.hidden = true;
   }
   // texts with an example in them: the examples follow the default settings
   const exampleCents = DEFAULTS.presets[Math.min(2, DEFAULTS.presets.length - 1)];
-  $('appendHint').textContent = t('appendLabelHint', { example: `${DEFAULTS.reference} ${DEFAULTS.labels[exampleCents] || ''}`.trim() });
-  f.presetLabel.placeholder = t('presetLabelPlaceholder', { example: DEFAULTS.labels[DEFAULTS.presets[0]] || '' });
+  $('appendHint').textContent = t('appendLabelHint', { example: `${exampleReference()} ${DEFAULTS.labels[exampleCents] || t('exampleLabel')}` });
+  f.presetLabel.placeholder = t('presetLabelPlaceholder', { example: DEFAULTS.labels[DEFAULTS.presets[0]] || t('exampleLabel') });
+  f.setupNote.textContent = t('setupNote', { app: APP_NAME });
   f.presetList.dataset.empty = t('noPresetsYet');
   $('version').textContent = t('version', { app: APP_NAME, version: APP_VERSION });
   renderChips();
   render();
+  if (!isConfigured()) toggleSettings(true); // first use: ask who the payments go to
 })();

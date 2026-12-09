@@ -224,6 +224,7 @@ html.turned-270 {
   border-radius: var(--radius);
   touch-action: pan-y;
 }
+.chips.few { grid-template-columns: repeat(2, 1fr); }
 .chips::-webkit-scrollbar { display: none; }
 .chips-empty { grid-column: 1 / -1; align-self: center; text-align: center; color: var(--white-60); font-size: 0.9rem; }
 
@@ -449,6 +450,7 @@ legend {
 .segmented input:checked + span { background: var(--ember); color: var(--navy-deep); }
 .segmented input:focus-visible + span { outline: 2px solid #fff; outline-offset: 2px; }
 .ref-group { display: flex; flex-direction: column; gap: 12px; }
+.setup-note { margin: 0; padding: 12px 14px; border-radius: 14px; background: color-mix(in srgb, var(--ember) 16%, transparent); border: 1px solid color-mix(in srgb, var(--ember) 45%, transparent); font-size: 0.95rem; line-height: 1.4; }
 .switch small { display: block; margin-top: 2px; font-size: 0.8rem; color: var(--white-60); }
 #fStruct { font-variant-numeric: tabular-nums; letter-spacing: 0.04em; }
 

@@ -12,12 +12,14 @@ window.BRAND = {
     name: 'Het Avonduur',
     iban: 'BE84068934491559',
     reference: 'Verkoop Het Avonduur',
+    amountCode: true,                    // hide the amount in the reference as a check code
     presets: [500, 1000, 1500, 2000, 2500, 3000, 3500, 4000, 4500, 5000, 5500, 6000], // cents
     // Text under an amount button, keyed by the amount in cents (1 kaart = € 5)
     labels: Object.fromEntries(Array.from({ length: 12 }, (_, i) => [(i + 1) * 500, i ? `${i + 1} kaarten` : '1 kaart'])),
   },
 
   // Logo shown on both halves and inside the QR code. Leave out for an app without a logo.
+  // An optional `qr` entry (same fields) gives different artwork for inside the QR code.
   logo: {
     viewBox: '14.88 8.0 165.75 129.75',
     // Coarse silhouette of the artwork (38 rows of maskCols columns, one hex string per row,
